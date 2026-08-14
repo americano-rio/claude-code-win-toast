@@ -28,7 +28,9 @@ if ((Test-Path $settings) -and ((Get-Content $settings -Raw).Trim().Length -gt 0
             if (-not $isOurs) { $kept += $entry }
         }
         $root.hooks.Notification = $kept
-        $root | ConvertTo-Json -Depth 20 | Set-Content -Path $settings -Encoding UTF8
+        # 無 BOM 的 UTF-8 寫入（PS 5.1 的 Set-Content -Encoding UTF8 會加 BOM）
+        $json = $root | ConvertTo-Json -Depth 20
+        [System.IO.File]::WriteAllText($settings, $json, (New-Object System.Text.UTF8Encoding($false)))
         Write-Ok "已從 settings.json 移除通知 hook（原檔備份為 settings.json.bak）"
     } else {
         Write-Ok "settings.json 內沒有 Notification hook，略過"

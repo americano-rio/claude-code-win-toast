@@ -101,7 +101,10 @@ if ($already) {
         hooks   = @([pscustomobject]@{ type = 'command'; command = $hookCommand })
     }
     $hooks.Notification = @($existing + $newEntry)
-    $root | ConvertTo-Json -Depth 20 | Set-Content -Path $settings -Encoding UTF8
+    # 以「無 BOM 的 UTF-8」寫入：JSON 不應含 BOM，且 PS 5.1 的
+    # Set-Content -Encoding UTF8 會加 BOM，故改用 .NET 寫檔（跨版本一致）。
+    $json = $root | ConvertTo-Json -Depth 20
+    [System.IO.File]::WriteAllText($settings, $json, (New-Object System.Text.UTF8Encoding($false)))
     Write-Ok "hook 已寫入 settings.json"
 }
 

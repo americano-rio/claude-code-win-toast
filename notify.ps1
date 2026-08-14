@@ -1,4 +1,4 @@
-# Claude Code Notification hook -> Windows toast via BurntToast
+﻿# Claude Code Notification hook -> Windows toast via BurntToast
 # 由 Claude Code 的 Notification hook 觸發：讀取 hook 傳來的 JSON（stdin），
 # 取出 message 與 cwd，跳出 Windows 右下角桌面通知。
 # 標題會帶上工作目錄名稱，方便同時開多個 session 時分辨是哪一個。

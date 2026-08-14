@@ -158,10 +158,35 @@ if (-not $already) {
 
 ## 客製化
 
-- **加提示音**：編輯 `~/.claude/notify.ps1`，把最後一行改成
-  `New-BurntToastNotification -Text 'Claude Code', $message -Sound 'Default'`
+- **通知不要一直停在畫面上**：把 `notify.ps1` 的 `-Scenario Reminder` 改成
+  `-Scenario Default`（會像一般通知幾秒後自動收起，但較容易錯過）。
+- **換提示音**：改 `New-BTAudio -Source` 的值，例如
+  `ms-winsoundevent:Notification.Default`、`Notification.IM`、`Notification.Looping.Alarm`。
 - **改標題文字**：把 `'Claude Code'` 換成你要的標題。
 - **關閉**：在 Claude Code 內打 `/hooks` 停用，或執行 `uninstall.ps1`。
+
+---
+
+## 看不到通知？Win11 勿擾模式（Do Not Disturb）
+
+Windows 11 會在某些情況**自動開啟「請勿打擾」**，此時通知被靜靜收進通知中心、
+不會跳橫幅。最常見的觸發是**在全螢幕應用程式時**——你把終端機開全螢幕跑
+Claude Code，剛好命中這條規則。
+
+本包的 `notify.ps1` 已改用 **Reminder scenario**（通知停在畫面上不自動消失，
+較不易錯過；勿擾優先清單允許提醒時也較能穿透）。但要**真正保證**在自動勿擾時
+仍看得到，請擇一做機器層設定：
+
+**做法 A — 關掉自動勿擾規則（治本，推薦）**
+`設定 → 系統 → 通知 → 自動開啟「請勿打擾」`，取消勾選：
+- ☐ 僅在使用全螢幕模式的應用程式時
+- ☐ 複製顯示器時（投影/會議常見）
+
+**做法 B — 保留勿擾，但放行 Claude Code 通知**
+`設定 → 系統 → 通知 → 設定優先通知 → 應用程式 → 新增應用程式`，
+加入 **Windows PowerShell**（本工具的 toast 就是掛在這個 App 身分下，
+AppUserModelID：`{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`）。
+這樣即使在勿擾中，Claude Code 的通知仍會跳出，其他 App 照樣被靜音。
 
 ---
 
@@ -170,7 +195,7 @@ if (-not $already) {
 | 症狀 | 處理 |
 |------|------|
 | 中文變亂碼 | 確認用的是本包的 `notify.ps1`（已設定 UTF-8 讀取 stdin） |
-| 沒跳通知 | 檢查 Windows 通知設定 / 專注模式；確認 BurntToast 已安裝 |
+| 沒跳通知 | 先看上方「Win11 勿擾模式」；再確認 Windows 通知已開、BurntToast 已安裝 |
 | hook 沒觸發 | 在 Claude Code 打 `/hooks` 重載，或重開 session |
 | `Install-Module` 失敗 | 見上方步驟 1 的 NuGet / TLS 補救指令 |
 
@@ -195,5 +220,16 @@ if ([string]::IsNullOrWhiteSpace($message)) { $message = '需要你回覆' }
 $title = 'Claude Code'
 if (-not [string]::IsNullOrWhiteSpace($folder)) { $title = "Claude Code · $folder" }
 Import-Module BurntToast -ErrorAction SilentlyContinue
-New-BurntToastNotification -Text $title, $message
+$sent = $false
+try {
+    $t1      = New-BTText -Content $title
+    $t2      = New-BTText -Content $message
+    $binding = New-BTBinding -Children $t1, $t2
+    $visual  = New-BTVisual -BindingGeneric $binding
+    $audio   = New-BTAudio -Source 'ms-winsoundevent:Notification.Reminder'
+    $content = New-BTContent -Visual $visual -Audio $audio -Scenario Reminder
+    Submit-BTNotification -Content $content -ErrorAction Stop
+    $sent = $true
+} catch {}
+if (-not $sent) { New-BurntToastNotification -Text $title, $message }
 ```
